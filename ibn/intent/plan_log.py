@@ -16,9 +16,10 @@ COLUMNS = ["time", "model", "rag", "request", "devices", "commands", "validation
 
 
 def model_name() -> str:
-    """Which AI made the plan, e.g. "ollama:qwen3.5:4b"."""
+    """Which AI made the plan, e.g. "ollama:qwen3.5:4b" or "ollama:qwen3.5:27b (thinking off)"."""
     if settings.LLM_PROVIDER == "ollama":
-        return f"ollama:{settings.OLLAMA_MODEL}"
+        thinking = {"true": " (thinking on)", "false": " (thinking off)"}.get(settings.OLLAMA_THINK, "")
+        return f"ollama:{settings.OLLAMA_MODEL}{thinking}"
     return f"{settings.LLM_PROVIDER}:{settings.CLAUDE_MODEL}"
 
 

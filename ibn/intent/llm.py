@@ -45,7 +45,7 @@ class OllamaLLM:
         self.model = model
 
     def ask_json(self, system: str, user: str, schema: dict) -> dict:
-        response = requests.post(f"{self.url}/api/chat", timeout=300, json={
+        request = {
             "model": self.model,
             "stream": False,
             "format": schema,  # Ollama also supports forcing a JSON schema
@@ -57,7 +57,11 @@ class OllamaLLM:
             "keep_alive": settings.OLLAMA_KEEP_ALIVE,
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
-        })
+        }
+        # thinking on/off (OLLAMA_THINK); not sent when empty, so models without thinking still work
+        if settings.OLLAMA_THINK in ("true", "false"):
+            request["think"] = settings.OLLAMA_THINK == "true"
+        response = requests.post(f"{self.url}/api/chat", timeout=300, json=request)
         response.raise_for_status()
         return json.loads(response.json()["message"]["content"])
 

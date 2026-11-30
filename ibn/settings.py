@@ -15,6 +15,9 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1")
 # How long Ollama keeps the model in memory after the last request ("15m", "1h", "-1" = forever).
 # Ollama's own default is 5 minutes; loading the model again takes time.
 OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "15m")
+# Thinking models (e.g. Qwen3.5) write a long hidden "thinking" text before the answer: smarter, but
+# several times slower. "false" = answer directly (faster), "true" = think, empty = the model's default.
+OLLAMA_THINK = os.getenv("OLLAMA_THINK", "").strip().lower()
 
 # --- RAG: add the closest notes + solved examples (ibn/vendors/<vendor>/docs/) to the AI's prompt ---
 RAG_ENABLED = os.getenv("RAG_ENABLED", "true").lower() == "true"

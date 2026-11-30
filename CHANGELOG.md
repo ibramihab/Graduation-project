@@ -7,6 +7,11 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### Turn the AI's "thinking" off (much faster plans)
+- 🟢 `OLLAMA_THINK` in `.env` (`ibn/settings.py`, `ibn/intent/llm.py`): `false` = Qwen answers without its long hidden
+  thinking (several times faster), `true` = thinks, empty = the model's default. Reports and the plan log show
+  "(thinking off/on)" after the model name (`ibn/intent/plan_log.py`). Test in `tests/test_ibn.py`.
+
 ### The 15 quick AI tests in 3 levels
 - 🟢 The 15 quick tests are split into 3 levels of 5 (`"level"` in `evaluation/tests.json`): 1 simple, 2 harder,
   3 scenarios. The results show a score per level (screen + "By level" table in the HTML report);

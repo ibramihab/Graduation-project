@@ -968,6 +968,24 @@ def test_ollama_keeps_the_model_loaded_15_minutes(monkeypatch):
     assert sent["keep_alive"] == "15m"
 
 
+def test_ollama_thinking_can_be_turned_off(monkeypatch):
+    from ibn import settings
+    from ibn.intent import llm as llm_module, plan_log
+    sent = {}
+
+    class Answer:
+        def raise_for_status(self): pass
+        def json(self): return {"message": {"content": '{"summary": "x", "changes": []}'}}
+    monkeypatch.setattr(llm_module.requests, "post", lambda url, timeout, json: sent.update(json) or Answer())
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "OLLAMA_THINK", "")
+    llm_module.OllamaLLM().ask_json("system", "user", {})
+    assert "think" not in sent  # empty: the model decides (models without thinking still work)
+    monkeypatch.setattr(settings, "OLLAMA_THINK", "false")
+    llm_module.OllamaLLM().ask_json("system", "user", {})
+    assert sent["think"] is False and plan_log.model_name().endswith("(thinking off)")
+
+
 # ---- RAG (ibn/intent/rag/ + knowledge/) ----
 def cisco_doc_sections():
     """(file, heading, text) of every "## " section of the Cisco docs."""
