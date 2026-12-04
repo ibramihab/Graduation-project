@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI tests</title>
+<style>
+  /* Same colors as the project's page (ibn/interface/templates/index.html). */
+  :root {
+    --page: #191b1f; --card: #222429; --field: #1a1c20; --line: rgba(255,255,255,0.08);
+    --ink: #f1f2f4; --ink-2: #c8cbd0; --muted: #8e939b; --accent: #22b35e;
+    --good: #2ecc71; --warning: #f4c430; --critical: #e5533d; --error-text: #f07167; --blue: #3b8beb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 "Segoe UI", Arial, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 16px 24px;
+           border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 22px; } header h1 b { color: var(--accent); }
+  .small { color: var(--muted); font-size: 13px; }
+  main { padding: 16px 24px 40px; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  button { background: var(--accent); color: #fff; border: 0; padding: 7px 12px; border-radius: 6px;
+           cursor: pointer; font: inherit; }
+  button.secondary { background: #2f3238; color: var(--ink); }
+  button.danger { background: #5a2a26; color: #ffd8d3; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input, select, textarea { background: var(--field); color: var(--ink); border: 1px solid var(--line);
+                            border-radius: 6px; padding: 6px 8px; font: inherit; }
+  textarea { width: 100%; font-family: Consolas, monospace; font-size: 13px; }
+  input[type=number] { width: 70px; }
+  .table-wrap { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { position: sticky; top: 0; background: #2a2d33; font-weight: 600; color: var(--ink-2); }
+  td pre { margin: 0; white-space: pre-wrap; font: 12px Consolas, monospace; color: var(--ink-2); }
+  td.actions { white-space: nowrap; }
+  td.actions button { padding: 3px 8px; font-size: 12px; }
+  .PASS, .HALF, .FAIL { font-weight: 700; text-align: center; border-radius: 4px; }
+  .PASS { color: var(--good); } .HALF { color: var(--warning); } .FAIL { color: var(--error-text); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #2f3238; }
+  .form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; }
+  .form .wide { grid-column: 1 / -1; }
+  .errors { color: var(--error-text); margin: 8px 0 0; }
+  .progress { height: 10px; background: var(--field); border-radius: 5px; overflow: hidden; margin: 8px 0; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+  .cards { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 200px; }
+  .stat b { font-size: 22px; }
+  .hidden { display: none; }
+  [dir=auto] { unicode-bidi: plaintext; }
+  a { color: var(--blue); }
+  @media (max-width: 800px) { .form { grid-template-columns: 1fr; } main, header { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>AI</b> tests</h1>
+  <span class="small" id="model"></span>
+  <span class="small">Nothing is sent to any device: every question runs on the fixed test network
+    (<span id="devices"></span>).</span>
+  <a class="small" href="http://localhost:5000">Back to the project</a>
+</header>
+
+<main>
+  <!-- 1. The questions: choose, add, edit, delete -->
+  <section class="card">
+    <h2>Questions <span class="badge" id="source"></span></h2>
+    <div class="bar">
+      <span class="small">Tick:</span>
+      <button class="secondary" onclick="tick(() => true)">All</button>
+      <button class="secondary" onclick="tick(() => false)">None</button>
+      <button class="secondary" onclick="tick(q => q.quick)">Quick 15</button>
+      <button class="secondary" onclick="tick(q => q.level === 1)">Level 1</button>
+      <button class="secondary" onclick="tick(q => q.level === 2)">Level 2</button>
+      <button class="secondary" onclick="tick(q => q.level === 3)">Level 3</button>
+      <span class="sep"></span>
+      <button onclick="openForm()">+ Add a question</button>
+      <button class="danger" onclick="resetQuestions()">Reset to the team's questions</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Level</th><th>Id</th><th>Topic</th><th>Kind</th><th>Request</th>
+          <th>Required commands</th><th></th></tr></thead>
+        <tbody id="questions"></tbody>
+      </table>
+    </div>
+
+    <!-- add / edit form (hidden until "Add" or "Edit") -->
+    <div id="form" class="card hidden" style="margin-top: 12px;">
+      <h2 id="form-title">Add a question</h2>
+      <div class="form">
+        <label>Id <input id="f-id" placeholder="route-5"></label>
+        <label>Topic <input id="f-feature" placeholder="static route"></label>
+        <label>Kind
+          <select id="f-kind">
+            <option value="config">config (changes a device)</option>
+            <option value="check">check (show / ping only)</option>
+            <option value="refuse">refuse (must be refused)</option>
+          </select>
+        </label>
+        <label>Level
+          <select id="f-level">
+            <option value="">no level</option>
+            <option value="1">1 simple</option>
+            <option value="2">2 harder</option>
+            <option value="3">3 scenario</option>
+          </select>
+        </label>
+        <label class="wide">Request (what the user asks the AI)
+          <textarea id="f-request" rows="2" dir="auto" placeholder="on R3 add a static route to 172.31.4.0/24 via R1"></textarea>
+        </label>
+        <label class="wide">Required commands: one per line, "DEVICE: command" (* = any device). Empty for "refuse".
+          <textarea id="f-must" rows="3" placeholder="R3: ip route 172.31.4.0 255.255.255.0 10.1.13.1"></textarea>
+        </label>
+        <label class="wide">Forbidden words (optional, one per line): the plan fails if a command contains them
+          <textarea id="f-must-not" rows="2"></textarea>
+        </label>
+      </div>
+      <p class="errors" id="form-errors"></p>
+      <div class="bar" style="margin: 8px 0 0;">
+        <button onclick="saveQuestion()">Save</button>
+        <button class="secondary" onclick="closeForm()">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Run the ticked questions -->
+  <section class="card">
+    <h2>Run</h2>
+    <div class="bar">
+      <span id="ticked" class="small"></span>
+      <span class="sep"></span>
+      <label class="small">How many <input type="number" id="count" min="1" placeholder="all"></label>
+      <label class="small">RAG
+        <select id="rag">
+          <option value="off">off</option>
+          <option value="on">on</option>
+          <option value="both">both (off, then on)</option>
+        </select>
+      </label>
+      <button id="run-button" onclick="runTests()">Run the ticked questions</button>
+    </div>
+    <p class="small">About 1 to 2 minutes per question on a laptop. Keep the black window open while it runs.</p>
+    <p class="errors" id="run-errors"></p>
+    <div id="progress-area" class="hidden">
+      <div class="small" id="progress-text"></div>
+      <div class="progress"><div id="progress-bar"></div></div>
+    </div>
+  </section>
+
+  <!-- 3. Results (filled while the run goes on) -->
+  <section class="card hidden" id="results-card">
+    <h2>Results <a class="small" id="report-link" target="_blank"></a></h2>
+    <div class="cards" id="totals"></div>
+    <table id="level-table" class="hidden" style="margin-bottom: 12px;">
+      <thead><tr><th>Level</th><th>What it tests</th><th>RAG</th><th>Result</th></tr></thead>
+      <tbody id="levels"></tbody>
+    </table>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>RAG</th><th>Level</th><th>Id</th><th>Mark</th><th>Seconds</th><th>Request</th>
+          <th>Plan (device: commands)</th><th>Problems</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <p class="small">PASS = every required command on the right device, validation OK, rollback present ·
+      HALF = the right commands with a smaller problem · FAIL = a command missing or wrong, no plan, or an error</p>
+  </section>
+</main>
+
+<script>
+let QUESTIONS = [], TICKED = new Set(), EDITING = null, POLL = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const $ = id => document.getElementById(id);
+
+async function call(method, url, body) {
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+
+// ---------- questions ----------
+async function loadQuestions(firstTime) {
+  const data = await call("GET", "/api/questions");
+  QUESTIONS = data.questions;
+  $("model").textContent = "Model: " + data.model;
+  $("devices").textContent = data.devices.join(", ");
+  $("source").textContent = data.custom ? "your copy (data/ai_tests.json)" : "the team's questions";
+  if (firstTime) QUESTIONS.filter(q => q.quick).forEach(q => TICKED.add(q.id));   // start with the quick 15
+  TICKED = new Set([...TICKED].filter(id => QUESTIONS.some(q => q.id === id)));
+  drawQuestions();
+}
+
+function mustText(q) {
+  return Object.entries(q.must || {}).flatMap(([device, cmds]) => cmds.map(c => `${device}: ${c}`)).join("\n");
+}
+
+function drawQuestions() {
+  $("questions").innerHTML = QUESTIONS.map(q => `<tr>
+    <td><input type="checkbox" ${TICKED.has(q.id) ? "checked" : ""} onchange="toggle('${esc(q.id)}', this.checked)"></td>
+    <td>${q.level ?? ""}</td><td>${esc(q.id)}</td><td>${esc(q.feature)}</td><td>${esc(q.kind)}</td>
+    <td dir="auto">${esc(q.request)}</td><td><pre>${esc(mustText(q)) || "-"}</pre></td>
+    <td class="actions"><button class="secondary" onclick="openForm('${esc(q.id)}')">Edit</button>
+      <button class="danger" onclick="deleteQuestion('${esc(q.id)}')">Delete</button></td></tr>`).join("");
+  const count = Number($("count").value) || 0;
+  $("ticked").textContent = `${TICKED.size} of ${QUESTIONS.length} ticked` +
+    (count && count < TICKED.size ? `, the first ${count} will run` : "");
+}
+
+function toggle(id, on) { on ? TICKED.add(id) : TICKED.delete(id); drawQuestions(); }
+function tick(rule) { TICKED = new Set(QUESTIONS.filter(rule).map(q => q.id)); drawQuestions(); }
+
+function openForm(id) {
+  const q = QUESTIONS.find(x => x.id === id) || {kind: "config"};
+  EDITING = id || null;
+  $("form-title").textContent = id ? `Edit "${id}"` : "Add a question";
+  $("f-id").value = q.id || ""; $("f-feature").value = q.feature || ""; $("f-kind").value = q.kind;
+  $("f-level").value = q.level || ""; $("f-request").value = q.request || "";
+  $("f-must").value = mustText(q); $("f-must-not").value = (q.must_not || []).join("\n");
+  $("form-errors").textContent = "";
+  $("form").classList.remove("hidden");
+  $("f-id").focus();
+}
+
+function closeForm() { $("form").classList.add("hidden"); EDITING = null; }
+
+async function saveQuestion() {
+  const r = await call("POST", "/api/questions", {
+    old_id: EDITING, id: $("f-id").value, feature: $("f-feature").value, kind: $("f-kind").value,
+    level: $("f-level").value, request: $("f-request").value, must: $("f-must").value, must_not: $("f-must-not").value});
+  if (!r.ok) { $("form-errors").innerHTML = r.errors.map(esc).join("<br>"); return; }
+  if (EDITING && EDITING !== r.question.id && TICKED.delete(EDITING)) TICKED.add(r.question.id);
+  if (!EDITING) TICKED.add(r.question.id);   // a new question starts ticked
+  closeForm();
+  loadQuestions();
+}
+
+async function deleteQuestion(id) {
+  if (!confirm(`Delete the question "${id}"?`)) return;
+  await call("DELETE", "/api/questions/" + encodeURIComponent(id));
+  loadQuestions();
+}
+
+async function resetQuestions() {
+  if (!confirm("Forget your added, edited and deleted questions and use the team's questions again?")) return;
+  await call("POST", "/api/questions/reset");
+  loadQuestions();
+}
+
+// ---------- running ----------
+async function runTests() {
+  $("run-errors").textContent = "";
+  const ids = QUESTIONS.filter(q => TICKED.has(q.id)).map(q => q.id);   // table order
+  const count = Number($("count").value) || null;
+  const r = await call("POST", "/api/run", {ids, count, rag: $("rag").value});
+  if (!r.ok) { $("run-errors").textContent = r.errors.join(" "); return; }
+  watch();
+}
+
+function watch() { clearInterval(POLL); POLL = setInterval(showProgress, 2000); showProgress(); }
+
+async function showProgress() {
+  const job = await call("GET", "/api/run");
+  $("run-button").disabled = job.running;
+  $("run-errors").textContent = job.error || "";
+  if (!job.total) return;
+  $("progress-area").classList.remove("hidden");
+  $("progress-bar").style.width = `${100 * job.done / job.total}%`;
+  $("progress-text").textContent = job.running ? `Running: ${job.done} of ${job.total} done...`
+                                               : `Finished: ${job.done} of ${job.total}.`;
+  drawResults(job);
+  if (!job.running) clearInterval(POLL);
+}
+
+function drawResults(job) {
+  if (!job.rows.length) return;
+  $("results-card").classList.remove("hidden");
+  $("totals").innerHTML = job.totals.map(t => `<div class="stat">RAG ${esc(t.rag)}<br>
+    <b>${t.PASS}/${t.total} PASS</b><br>${t.HALF} HALF, ${t.FAIL} FAIL, average ${esc(t.average)} per plan</div>`).join("");
+  $("level-table").classList.toggle("hidden", !job.levels.length);
+  $("levels").innerHTML = job.levels.map(t => `<tr><td>Level ${t.level}</td><td>${esc(job.level_names[t.level])}</td>
+    <td>RAG ${esc(t.rag)}</td><td><b>${t.PASS}/${t.total} PASS</b>, ${t.HALF} HALF, ${t.FAIL} FAIL</td></tr>`).join("");
+  $("results").innerHTML = job.rows.map(r => `<tr><td>${esc(r.rag)}</td><td>${r.level ?? ""}</td><td>${esc(r.id)}</td>
+    <td class="${esc(r.mark)}">${esc(r.mark)}</td><td>${esc(r.seconds)}</td><td dir="auto">${esc(r.request)}</td>
+    <td><pre>${esc(r.plan) || "(no plan)"}</pre></td><td><pre>${esc(r.problems)}</pre></td></tr>`).join("");
+  const link = $("report-link");
+  link.textContent = job.report ? "Open the full report" : "";
+  link.href = job.report ? "/reports/" + encodeURIComponent(job.report) : "#";
+}
+
+$("count").addEventListener("input", drawQuestions);
+loadQuestions(true);
+watch();   // a run may already be going on (page reloaded)
+</script>
+</body>
+</html>

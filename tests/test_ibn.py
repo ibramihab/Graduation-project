@@ -1135,7 +1135,7 @@ def load_evaluation():
 def test_the_evaluation_tests_fit_the_test_lab():
     evaluation = load_evaluation()
     names = {d["name"] for d in evaluation.load_lab().list_devices()}
-    tests = evaluation.load_tests()
+    tests = evaluation.load_tests(evaluation.TEAM_TESTS)
     assert len({t["id"] for t in tests}) == len(tests) >= 15
     for t in tests:
         assert t["kind"] in ("config", "check", "refuse"), t["id"]
@@ -1143,7 +1143,7 @@ def test_the_evaluation_tests_fit_the_test_lab():
 
 
 def test_the_quick_evaluation_has_15_tests_on_every_topic():
-    tests = load_evaluation().load_tests()
+    tests = load_evaluation().load_tests(load_evaluation().TEAM_TESTS)
     quick = [t for t in tests if t.get("quick")]
     assert len(quick) == 15
     assert {t["feature"] for t in quick} >= {"static route", "ospf", "acl", "vlan", "dhcp", "interface",
@@ -1183,7 +1183,7 @@ def test_the_evaluation_runs_and_saves_a_results_file(tmp_path, monkeypatch):
     from ibn import settings
     monkeypatch.setattr(settings, "RAG_ENABLED", True)  # run() changes it; pytest puts it back afterwards
     evaluation = load_evaluation()
-    tests = [t for t in evaluation.load_tests() if t["id"] in ("route-1", "refuse-reload")]
+    tests = [t for t in evaluation.load_tests(evaluation.TEAM_TESTS) if t["id"] in ("route-1", "refuse-reload")]
     llm = FakeLLM({"summary": "route", "changes": [
         change("R2", ["ip route 172.31.3.0 255.255.255.0 10.1.12.1"], ["no ip route 172.31.3.0 255.255.255.0 10.1.12.1"])]})
     rows = evaluation.run(tests, llm, [False, True], show=lambda *a: None)
@@ -1590,3 +1590,81 @@ def test_syntax_list_is_skipped_for_vendors_without_one(tmp_path):
     assert validate({"changes": [change("HW1", ["vlan batch 10 20"], ["undo vlan batch 10 20"])]}, kb)["ok"]
     bad = validate({"changes": [change("HW1", ["ip address 10.0.0.1 255.0.255.0"], ["undo ip address"])]}, kb)
     assert not bad["ok"]  # the values are still checked on every vendor
+
+
+# ---- the AI tests screen (evaluation/gui.py): questions + runs in the browser ----
+
+def load_ai_tests_screen(tmp_path, monkeypatch):
+    """The screen's web server, with YOUR copy of the questions in a temporary folder."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ai_tests_gui", "evaluation/gui.py")
+    gui = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gui)
+    monkeypatch.setattr(gui.rt, "MY_TESTS", tmp_path / "ai_tests.json")
+    monkeypatch.setattr(gui, "REPORTS", tmp_path / "reports")
+    monkeypatch.setattr(gui, "start_in_background", lambda work: work())  # run at once, no thread
+    for name in ("PLAN_LOG", "RAG_ENABLED"):  # a run changes these: put them back after the test
+        monkeypatch.setattr(gui.settings, name, getattr(gui.settings, name))
+    return gui, gui.create_app().test_client()
+
+
+def test_ai_tests_screen_adds_edits_and_deletes_questions(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+    first = client.get("/api/questions").json
+    assert not first["custom"] and len(first["questions"]) == 35  # the team's questions
+    assert first["devices"] == ["R1", "R2", "R3", "R4", "SW1"]
+
+    new = {"id": "my-route", "feature": "static route", "kind": "config", "level": "2",
+           "request": "on R3 add a static route to 172.31.4.0/24 via R1",
+           "must": "R3: ip route 172.31.4.0 255.255.255.0 10.1.13.1", "must_not": ""}
+    assert client.post("/api/questions", json=new).json["ok"]
+    saved = client.get("/api/questions").json
+    assert saved["custom"] and saved["questions"][-1] == {
+        "id": "my-route", "quick": True, "level": 2, "feature": "static route",
+        "request": "on R3 add a static route to 172.31.4.0/24 via R1", "kind": "config",
+        "must": {"R3": ["ip route 172.31.4.0 255.255.255.0 10.1.13.1"]}}
+    assert not (gui.rt.TEAM_TESTS.read_text(encoding="utf-8").count("my-route"))  # the team's file is untouched
+
+    edited = {**new, "old_id": "my-route", "id": "my-route-2", "level": ""}
+    assert client.post("/api/questions", json=edited).json["ok"]
+    ids = [q["id"] for q in client.get("/api/questions").json["questions"]]
+    assert "my-route-2" in ids and "my-route" not in ids
+
+    assert client.delete("/api/questions/route-1").json["ok"]
+    assert len(client.get("/api/questions").json["questions"]) == 35  # 35 + 1 new - 1 deleted
+    assert client.post("/api/questions/reset").json["ok"]
+    assert len(client.get("/api/questions").json["questions"]) == 35 and not gui.rt.MY_TESTS.exists()
+
+
+def test_ai_tests_screen_refuses_wrong_questions(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+    bad = client.post("/api/questions", json={"id": "has space", "kind": "config", "request": "",
+                                               "must": "R9: vlan 10\nno colon here"})
+    assert bad.status_code == 400
+    errors = " ".join(bad.json["errors"])
+    for words in ("Id:", "Request:", "not 'no colon here'", "unknown device R9"):
+        assert words in errors
+    taken = client.post("/api/questions", json={"id": "route-1", "kind": "refuse", "request": "x"})
+    assert "already used" in " ".join(taken.json["errors"])
+    refuse = client.post("/api/questions", json={"id": "no-reboot", "kind": "refuse", "request": "reboot R1"})
+    assert refuse.json["ok"] and "must" not in refuse.json["question"]  # refuse needs no commands
+
+
+def test_ai_tests_screen_runs_the_ticked_questions(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+
+    class RightAI:
+        def ask_json(self, system, user, schema):
+            return {"summary": "x", "changes": [{**change("R2", ["ip route 172.31.3.0 255.255.255.0 10.1.12.1"],
+                                                          ["no ip route 172.31.3.0 255.255.255.0 10.1.12.1"]),
+                                                 "verify": []}]}
+
+    monkeypatch.setattr(gui, "get_llm", lambda: RightAI())
+    assert client.post("/api/run", json={"ids": []}).status_code == 400  # nothing ticked
+    started = client.post("/api/run", json={"ids": ["route-1", "refuse-reload", "dhcp"], "count": 2, "rag": "off"})
+    assert started.json == {"ok": True, "total": 2}  # "how many" = 2: only the first 2 ticked
+    job = client.get("/api/run").json
+    assert not job["running"] and job["done"] == 2
+    assert [(r["id"], r["mark"]) for r in job["rows"]] == [("route-1", "PASS"), ("refuse-reload", "FAIL")]
+    assert job["totals"][0]["PASS"] == 1 and job["levels"][0]["level"] == 1
+    assert client.get("/reports/" + job["report"]).status_code == 200  # the HTML report opens

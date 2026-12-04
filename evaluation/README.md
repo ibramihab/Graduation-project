@@ -29,6 +29,20 @@ results show a score per level (on screen and in a "By level" table of the HTML 
 - Results: printed, and saved in `data\evaluation\<date>_<model>.html`: **open it in the browser** (colored table,
   RAG off vs on side by side, every plan). The same data is in a `.csv` next to it.
 
+## The AI tests screen (in the browser)
+Double-click **`evaluation\ai_tests.bat`** (or `python evaluation\gui.py`): a page opens at http://localhost:5001
+(the project itself stays on :5000; both can run at the same time).
+
+- **Choose**: tick questions one by one, or with the buttons All / None / Quick 15 / Level 1 / 2 / 3.
+- **How many**: run only the first N ticked questions. **RAG**: off, on, or both.
+- **Add / Edit / Delete** questions in a form (the request, its kind, its level, the required commands as
+  `DEVICE: command` lines). Mistakes are shown in red (unknown device, missing commands, an id used twice...).
+- **Run**: a progress bar, then the results appear one by one (PASS / HALF / FAIL, the plan, the problems),
+  with a score per level and a link to the full HTML report (saved in `data\evaluation\`, as usual).
+- Your added, edited and deleted questions are saved as **your copy** in `data\ai_tests.json`: never uploaded,
+  so `update.bat` keeps working. `run_tests.py` uses your copy too when it exists.
+  **Reset to the team's questions** deletes your copy; the team's `tests.json` is never changed by the screen.
+
 ## Adding a test
 Add an item to `tests.json`:
 ```json

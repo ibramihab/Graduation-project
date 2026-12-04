@@ -7,6 +7,15 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### An AI tests screen in the browser
+- 🟢 `evaluation\ai_tests.bat` opens a page at http://localhost:5001 to run the AI tests without typing commands:
+  tick questions (All / Quick 15 / Level 1-3), choose how many and RAG off/on/both, add, edit or delete questions,
+  watch the results arrive (PASS / HALF / FAIL, score per level, link to the HTML report). A small web server of
+  its own inside `evaluation/`: the project's page and `web.py` are not changed. Edited questions are saved as
+  your copy in `data/ai_tests.json` (not uploaded; `run_tests.py` uses it too; "Reset" goes back to the team's).
+  Files: `evaluation/gui.py`, `evaluation/templates/ai_tests.html`, `evaluation/ai_tests.bat`,
+  `evaluation/run_tests.py`, `evaluation/README.md`, `tests/test_ibn.py`.
+
 ### The 15 quick AI tests in 3 levels
 - 🟢 The 15 quick tests are split into 3 levels of 5 (`"level"` in `evaluation/tests.json`): 1 simple, 2 harder,
   3 scenarios. The results show a score per level (screen + "By level" table in the HTML report);
