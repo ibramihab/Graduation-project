@@ -7,6 +7,15 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### The AI tests screen inside the project
+- 🟢 An **AI tests** button in the left bar opens the AI tests screen at http://localhost:5000/ai-tests (it still
+  works on its own with `evaluation\ai_tests.bat`, port 5001). Its URLs are new and start with `/api/ai-tests/`;
+  no existing URL changed. A test run puts the project's `PLAN_LOG` and RAG setting back when it ends, and its
+  plans are never kept for approval. Interface files touched (small): `ibn/interface/web.py` (2 lines: plug in the
+  screen), `ibn/interface/templates/index.html` (the button + its icon). Other files: `evaluation/gui.py`,
+  `evaluation/templates/ai_tests.html`, `evaluation/run_tests.py`, `evaluation/__init__.py`, `evaluation/README.md`,
+  `tests/test_ibn.py`.
+
 ### An AI tests screen in the browser
 - 🟢 `evaluation\ai_tests.bat` opens a page at http://localhost:5001 to run the AI tests without typing commands:
   tick questions (All / Quick 15 / Level 1-3), choose how many and RAG off/on/both, add, edit or delete questions,

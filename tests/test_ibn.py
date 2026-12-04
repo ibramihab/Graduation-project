@@ -1610,15 +1610,15 @@ def load_ai_tests_screen(tmp_path, monkeypatch):
 
 def test_ai_tests_screen_adds_edits_and_deletes_questions(tmp_path, monkeypatch):
     gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
-    first = client.get("/api/questions").json
+    first = client.get("/api/ai-tests/questions").json
     assert not first["custom"] and len(first["questions"]) == 35  # the team's questions
     assert first["devices"] == ["R1", "R2", "R3", "R4", "SW1"]
 
     new = {"id": "my-route", "feature": "static route", "kind": "config", "level": "2",
            "request": "on R3 add a static route to 172.31.4.0/24 via R1",
            "must": "R3: ip route 172.31.4.0 255.255.255.0 10.1.13.1", "must_not": ""}
-    assert client.post("/api/questions", json=new).json["ok"]
-    saved = client.get("/api/questions").json
+    assert client.post("/api/ai-tests/questions", json=new).json["ok"]
+    saved = client.get("/api/ai-tests/questions").json
     assert saved["custom"] and saved["questions"][-1] == {
         "id": "my-route", "quick": True, "level": 2, "feature": "static route",
         "request": "on R3 add a static route to 172.31.4.0/24 via R1", "kind": "config",
@@ -1626,27 +1626,27 @@ def test_ai_tests_screen_adds_edits_and_deletes_questions(tmp_path, monkeypatch)
     assert not (gui.rt.TEAM_TESTS.read_text(encoding="utf-8").count("my-route"))  # the team's file is untouched
 
     edited = {**new, "old_id": "my-route", "id": "my-route-2", "level": ""}
-    assert client.post("/api/questions", json=edited).json["ok"]
-    ids = [q["id"] for q in client.get("/api/questions").json["questions"]]
+    assert client.post("/api/ai-tests/questions", json=edited).json["ok"]
+    ids = [q["id"] for q in client.get("/api/ai-tests/questions").json["questions"]]
     assert "my-route-2" in ids and "my-route" not in ids
 
-    assert client.delete("/api/questions/route-1").json["ok"]
-    assert len(client.get("/api/questions").json["questions"]) == 35  # 35 + 1 new - 1 deleted
-    assert client.post("/api/questions/reset").json["ok"]
-    assert len(client.get("/api/questions").json["questions"]) == 35 and not gui.rt.MY_TESTS.exists()
+    assert client.delete("/api/ai-tests/questions/route-1").json["ok"]
+    assert len(client.get("/api/ai-tests/questions").json["questions"]) == 35  # 35 + 1 new - 1 deleted
+    assert client.post("/api/ai-tests/questions/reset").json["ok"]
+    assert len(client.get("/api/ai-tests/questions").json["questions"]) == 35 and not gui.rt.MY_TESTS.exists()
 
 
 def test_ai_tests_screen_refuses_wrong_questions(tmp_path, monkeypatch):
     gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
-    bad = client.post("/api/questions", json={"id": "has space", "kind": "config", "request": "",
+    bad = client.post("/api/ai-tests/questions", json={"id": "has space", "kind": "config", "request": "",
                                                "must": "R9: vlan 10\nno colon here"})
     assert bad.status_code == 400
     errors = " ".join(bad.json["errors"])
     for words in ("Id:", "Request:", "not 'no colon here'", "unknown device R9"):
         assert words in errors
-    taken = client.post("/api/questions", json={"id": "route-1", "kind": "refuse", "request": "x"})
+    taken = client.post("/api/ai-tests/questions", json={"id": "route-1", "kind": "refuse", "request": "x"})
     assert "already used" in " ".join(taken.json["errors"])
-    refuse = client.post("/api/questions", json={"id": "no-reboot", "kind": "refuse", "request": "reboot R1"})
+    refuse = client.post("/api/ai-tests/questions", json={"id": "no-reboot", "kind": "refuse", "request": "reboot R1"})
     assert refuse.json["ok"] and "must" not in refuse.json["question"]  # refuse needs no commands
 
 
@@ -1660,11 +1660,20 @@ def test_ai_tests_screen_runs_the_ticked_questions(tmp_path, monkeypatch):
                                                  "verify": []}]}
 
     monkeypatch.setattr(gui, "get_llm", lambda: RightAI())
-    assert client.post("/api/run", json={"ids": []}).status_code == 400  # nothing ticked
-    started = client.post("/api/run", json={"ids": ["route-1", "refuse-reload", "dhcp"], "count": 2, "rag": "off"})
+    assert client.post("/api/ai-tests/run", json={"ids": []}).status_code == 400  # nothing ticked
+    started = client.post("/api/ai-tests/run", json={"ids": ["route-1", "refuse-reload", "dhcp"], "count": 2, "rag": "off"})
     assert started.json == {"ok": True, "total": 2}  # "how many" = 2: only the first 2 ticked
-    job = client.get("/api/run").json
+    job = client.get("/api/ai-tests/run").json
     assert not job["running"] and job["done"] == 2
     assert [(r["id"], r["mark"]) for r in job["rows"]] == [("route-1", "PASS"), ("refuse-reload", "FAIL")]
     assert job["totals"][0]["PASS"] == 1 and job["levels"][0]["level"] == 1
-    assert client.get("/reports/" + job["report"]).status_code == 200  # the HTML report opens
+    assert client.get("/ai-tests/reports/" + job["report"]).status_code == 200  # the HTML report opens
+
+
+def test_the_project_page_opens_the_ai_tests_screen(kb):
+    """The project's web server (web.py) serves the AI tests page and its URLs, and its button is on the page."""
+    client = create_app(kb, FakeLLM({})).test_client()
+    assert "AI tests" in client.get("/").get_data(as_text=True)
+    page = client.get("/ai-tests")
+    assert page.status_code == 200 and 'href="/"' in page.get_data(as_text=True)  # "Back to the project"
+    assert isinstance(client.get("/api/ai-tests/questions").json["questions"], list)

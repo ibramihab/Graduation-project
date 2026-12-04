@@ -6,6 +6,8 @@ import re
 
 from flask import Flask, jsonify, render_template, request
 
+from evaluation.gui import blueprint as ai_tests_screen  # Intent layer's "AI tests" page (/ai-tests)
+
 from .. import pipeline
 from ..infrastructure import discovery
 from ..intent import get_llm
@@ -155,6 +157,8 @@ def create_app(kb=None, llm=None) -> Flask:
     def refresh():
         discovery.refresh_states(kb)
         return jsonify({"ok": True})
+
+    app.register_blueprint(ai_tests_screen)  # the AI tests page: all its code is in evaluation/gui.py
 
     @app.errorhandler(Exception)
     def on_error(error):  # show errors on the page instead of a crash

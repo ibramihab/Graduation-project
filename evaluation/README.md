@@ -30,8 +30,10 @@ results show a score per level (on screen and in a "By level" table of the HTML 
   RAG off vs on side by side, every plan). The same data is in a `.csv` next to it.
 
 ## The AI tests screen (in the browser)
-Double-click **`evaluation\ai_tests.bat`** (or `python evaluation\gui.py`): a page opens at http://localhost:5001
-(the project itself stays on :5000; both can run at the same time).
+In the project: the **AI tests** button in the left bar (or http://localhost:5000/ai-tests). On a screen narrower
+than 1300 px the left bar is hidden: type the address instead.
+On its own, without the project: double-click **`evaluation\ai_tests.bat`** (http://localhost:5001/ai-tests).
+All its code is here (`gui.py` + `templates/ai_tests.html`); the project's `web.py` only plugs it in.
 
 - **Choose**: tick questions one by one, or with the buttons All / None / Quick 15 / Level 1 / 2 / 3.
 - **How many**: run only the first N ticked questions. **RAG**: off, on, or both.

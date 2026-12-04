@@ -123,6 +123,7 @@ def run(tests: list[dict], llm, rag_modes: list[bool], show=print, on_row=None) 
             kb = load_lab()
             try:
                 plan = pipeline.propose(test["request"], kb, llm)
+                pipeline.PENDING.pop(plan.get("id"), None)  # a test plan is never approved: don't keep it
                 mark, problems = score(test, plan)
             except requests.exceptions.ConnectionError:
                 show("STOP: can't reach the AI. Is Ollama running (ollama ps)? Check OLLAMA_URL in .env.")

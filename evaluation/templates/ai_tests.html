@@ -62,7 +62,7 @@
   <span class="small" id="model"></span>
   <span class="small">Nothing is sent to any device: every question runs on the fixed test network
     (<span id="devices"></span>).</span>
-  <a class="small" href="http://localhost:5000">Back to the project</a>
+  <a class="small" href="{{ home }}">Back to the project</a>
 </header>
 
 <main>
@@ -185,7 +185,7 @@ async function call(method, url, body) {
 
 // ---------- questions ----------
 async function loadQuestions(firstTime) {
-  const data = await call("GET", "/api/questions");
+  const data = await call("GET", "/api/ai-tests/questions");
   QUESTIONS = data.questions;
   $("model").textContent = "Model: " + data.model;
   $("devices").textContent = data.devices.join(", ");
@@ -229,7 +229,7 @@ function openForm(id) {
 function closeForm() { $("form").classList.add("hidden"); EDITING = null; }
 
 async function saveQuestion() {
-  const r = await call("POST", "/api/questions", {
+  const r = await call("POST", "/api/ai-tests/questions", {
     old_id: EDITING, id: $("f-id").value, feature: $("f-feature").value, kind: $("f-kind").value,
     level: $("f-level").value, request: $("f-request").value, must: $("f-must").value, must_not: $("f-must-not").value});
   if (!r.ok) { $("form-errors").innerHTML = r.errors.map(esc).join("<br>"); return; }
@@ -241,13 +241,13 @@ async function saveQuestion() {
 
 async function deleteQuestion(id) {
   if (!confirm(`Delete the question "${id}"?`)) return;
-  await call("DELETE", "/api/questions/" + encodeURIComponent(id));
+  await call("DELETE", "/api/ai-tests/questions/" + encodeURIComponent(id));
   loadQuestions();
 }
 
 async function resetQuestions() {
   if (!confirm("Forget your added, edited and deleted questions and use the team's questions again?")) return;
-  await call("POST", "/api/questions/reset");
+  await call("POST", "/api/ai-tests/questions/reset");
   loadQuestions();
 }
 
@@ -256,7 +256,7 @@ async function runTests() {
   $("run-errors").textContent = "";
   const ids = QUESTIONS.filter(q => TICKED.has(q.id)).map(q => q.id);   // table order
   const count = Number($("count").value) || null;
-  const r = await call("POST", "/api/run", {ids, count, rag: $("rag").value});
+  const r = await call("POST", "/api/ai-tests/run", {ids, count, rag: $("rag").value});
   if (!r.ok) { $("run-errors").textContent = r.errors.join(" "); return; }
   watch();
 }
@@ -264,7 +264,7 @@ async function runTests() {
 function watch() { clearInterval(POLL); POLL = setInterval(showProgress, 2000); showProgress(); }
 
 async function showProgress() {
-  const job = await call("GET", "/api/run");
+  const job = await call("GET", "/api/ai-tests/run");
   $("run-button").disabled = job.running;
   $("run-errors").textContent = job.error || "";
   if (!job.total) return;
@@ -289,7 +289,7 @@ function drawResults(job) {
     <td><pre>${esc(r.plan) || "(no plan)"}</pre></td><td><pre>${esc(r.problems)}</pre></td></tr>`).join("");
   const link = $("report-link");
   link.textContent = job.report ? "Open the full report" : "";
-  link.href = job.report ? "/reports/" + encodeURIComponent(job.report) : "#";
+  link.href = job.report ? "/ai-tests/reports/" + encodeURIComponent(job.report) : "#";
 }
 
 $("count").addEventListener("input", drawQuestions);
