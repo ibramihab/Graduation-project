@@ -35,6 +35,8 @@ than 1300 px the left bar is hidden: type the address instead.
 On its own, without the project: double-click **`evaluation\ai_tests.bat`** (http://localhost:5001/ai-tests).
 All its code is here (`gui.py` + `templates/ai_tests.html`); the project's `web.py` only plugs it in.
 
+- **Test network**: a drawing of `lab.json` at the top (cables with their subnet and port IPs, LANs in green);
+  point at a device to see all its ports. It follows `lab.json` when the test network changes.
 - **Choose**: tick questions one by one, or with the buttons All / None / Quick 15 / Level 1 / 2 / 3.
 - **How many**: run only the first N ticked questions. **RAG**: off, on, or both.
 - **Add / Edit / Delete** questions in a form (the request, its kind, its level, the required commands as

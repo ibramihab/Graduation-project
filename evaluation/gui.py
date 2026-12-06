@@ -8,6 +8,8 @@ Questions you add, edit or delete are saved as YOUR copy in data/ai_tests.json (
 so update.bat keeps working); "Reset" brings back the team's questions (evaluation/tests.json).
 Running the questions works exactly like run_tests.py: the fixed test network, nothing sent to devices.
 """
+import ipaddress
+import json
 import re
 import sys
 import threading
@@ -35,6 +37,38 @@ JOB = {"running": False, "done": 0, "total": 0, "rows": [], "report": "", "error
 # ---------- questions ----------
 def lab_devices() -> list[str]:
     return sorted(d["name"] for d in rt.load_lab().list_devices())
+
+
+def lab_topology() -> dict:
+    """The test network (lab.json) ready to draw: devices with their ports, and for every cable
+    the subnet it is on and the port + IP at each end. A port whose subnet no cable uses = a LAN.
+        {"devices": [{"name", "ip", "vendor", "ports": [{"port", "ip", "subnet"}]}],
+         "links": [{"a", "b", "subnet", "a_port", "a_ip", "b_port", "b_ip"}],
+         "lans": [{"device", "port", "ip", "subnet"}], "notes": "..."}"""
+    lab = json.loads((HERE / "lab.json").read_text(encoding="utf-8"))
+    devices = []
+    for d in lab["devices"]:
+        ports = []
+        for line in d.get("interfaces", []):
+            port, _, address = line.partition(" ")
+            if "/" in address:  # a port without an address (e.g. a switch port) has nothing to draw
+                subnet = str(ipaddress.ip_interface(address).network)
+                ports.append({"port": port, "ip": address.split("/")[0], "subnet": subnet})
+        devices.append({"name": d["name"], "ip": d.get("ip", ""), "vendor": d.get("vendor", ""), "ports": ports})
+    ports_of = {d["name"]: d["ports"] for d in devices}
+
+    links, used = [], set()
+    for a, b in lab["links"]:
+        shared = [(pa, pb) for pa in ports_of.get(a, []) for pb in ports_of.get(b, []) if pa["subnet"] == pb["subnet"]]
+        link = {"a": a, "b": b, "subnet": "", "a_port": "", "a_ip": "", "b_port": "", "b_ip": ""}
+        if shared:
+            pa, pb = shared[0]
+            link.update(subnet=pa["subnet"], a_port=pa["port"], a_ip=pa["ip"], b_port=pb["port"], b_ip=pb["ip"])
+            used.add(pa["subnet"])
+        links.append(link)
+    lans = [{"device": d["name"], **p} for d in devices for p in d["ports"]
+            if p["subnet"] not in used and not p["subnet"].endswith("/32")]
+    return {"devices": devices, "links": links, "lans": lans, "notes": lab.get("notes", "")}
 
 
 def parse_must(text: str) -> tuple[dict, list[str]]:
@@ -127,6 +161,11 @@ blueprint = Blueprint("ai_tests", __name__, template_folder=str(HERE / "template
 @blueprint.get("/ai-tests")
 def page():
     return render_template("ai_tests.html", home=current_app.config.get("AI_TESTS_HOME", "/"))
+
+
+@blueprint.get("/api/ai-tests/lab")
+def lab():
+    return jsonify(lab_topology())
 
 
 @blueprint.get("/api/ai-tests/questions")

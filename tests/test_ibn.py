@@ -1677,3 +1677,15 @@ def test_the_project_page_opens_the_ai_tests_screen(kb):
     page = client.get("/ai-tests")
     assert page.status_code == 200 and 'href="/"' in page.get_data(as_text=True)  # "Back to the project"
     assert isinstance(client.get("/api/ai-tests/questions").json["questions"], list)
+
+
+def test_ai_tests_screen_draws_the_test_network(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+    lab = client.get("/api/ai-tests/lab").json
+    assert [d["name"] for d in lab["devices"]] == ["R1", "R2", "R3", "R4", "SW1"]
+    assert {"a": "R1", "b": "R2", "subnet": "10.1.12.0/24", "a_port": "Ethernet0/0", "a_ip": "10.1.12.1",
+            "b_port": "Ethernet0/0", "b_ip": "10.1.12.2"} in lab["links"]
+    # a port whose subnet no cable uses = a LAN behind that router
+    assert [(l["device"], l["subnet"]) for l in lab["lans"]] == [
+        ("R2", "172.31.2.0/24"), ("R3", "172.31.3.0/24"), ("R4", "172.31.4.0/24")]
+    assert "Test network" in client.get("/ai-tests").get_data(as_text=True)

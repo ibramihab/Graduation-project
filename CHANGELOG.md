@@ -7,6 +7,12 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### The AI tests screen draws the test network
+- 🟢 A "Test network" drawing at the top of the AI tests screen, made from `evaluation/lab.json`: every device,
+  every cable with its subnet and the port + IP at each end, and the LANs behind the routers (dashed green).
+  New URL `/api/ai-tests/lab`. Files: `evaluation/gui.py`, `evaluation/templates/ai_tests.html`,
+  `evaluation/README.md`, `tests/test_ibn.py`.
+
 ### The AI tests screen inside the project
 - 🟢 An **AI tests** button in the left bar opens the AI tests screen at http://localhost:5000/ai-tests (it still
   works on its own with `evaluation\ai_tests.bat`, port 5001). Its URLs are new and start with `/api/ai-tests/`;
