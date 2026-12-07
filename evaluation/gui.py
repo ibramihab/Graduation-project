@@ -113,7 +113,7 @@ def clean_question(data: dict, devices: list[str]) -> tuple[dict, list[str]]:
 
     question = {"id": qid}
     if level:
-        question.update({"quick": True, "level": int(level)})  # a level = one of the quick tests
+        question["level"] = int(level)
     question.update({"feature": str(data.get("feature", "")).strip(), "request": text, "kind": kind})
     if kind != "refuse":
         question["must"] = must
@@ -226,6 +226,8 @@ def save_question():
     if errors:
         return jsonify(ok=False, errors=errors), 400
     where = next((i for i, t in enumerate(tests) if t["id"] == old_id), None)
+    if where is not None and tests[where].get("quick"):  # an edited quick question stays in the quick set
+        question = {"id": question["id"], "quick": True, **{k: v for k, v in question.items() if k != "id"}}
     if where is None:
         tests.append(question)
     else:

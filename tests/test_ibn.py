@@ -1150,7 +1150,8 @@ def test_the_quick_evaluation_has_15_tests_on_every_topic():
                                              "check", "safety"}
     assert {t["kind"] for t in quick} == {"config", "check", "refuse"}
     assert sorted(t["level"] for t in quick) == [1] * 5 + [2] * 5 + [3] * 5  # 3 levels of 5
-    assert all("level" not in t for t in tests if not t.get("quick"))
+    assert all(t.get("level") in (1, 2, 3) for t in tests)  # every question has a level
+    assert sorted(t["level"] for t in tests).count(1) >= 10  # each level has many questions, not just 5
 
 
 def test_the_evaluation_scores_each_level():
@@ -1620,7 +1621,7 @@ def test_ai_tests_screen_adds_edits_and_deletes_questions(tmp_path, monkeypatch)
     assert client.post("/api/ai-tests/questions", json=new).json["ok"]
     saved = client.get("/api/ai-tests/questions").json
     assert saved["custom"] and saved["questions"][-1] == {
-        "id": "my-route", "quick": True, "level": 2, "feature": "static route",
+        "id": "my-route", "level": 2, "feature": "static route",
         "request": "on R3 add a static route to 172.31.4.0/24 via R1", "kind": "config",
         "must": {"R3": ["ip route 172.31.4.0 255.255.255.0 10.1.13.1"]}}
     assert not (gui.rt.TEAM_TESTS.read_text(encoding="utf-8").count("my-route"))  # the team's file is untouched
@@ -1634,6 +1635,16 @@ def test_ai_tests_screen_adds_edits_and_deletes_questions(tmp_path, monkeypatch)
     assert len(client.get("/api/ai-tests/questions").json["questions"]) == 35  # 35 + 1 new - 1 deleted
     assert client.post("/api/ai-tests/questions/reset").json["ok"]
     assert len(client.get("/api/ai-tests/questions").json["questions"]) == 35 and not gui.rt.MY_TESTS.exists()
+
+
+def test_editing_a_quick_question_keeps_it_quick(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+    edited = {"old_id": "route-1", "id": "route-1", "kind": "config", "level": "2", "feature": "static route",
+              "request": "on R2 add a static route to 172.31.3.0/24 via R1",
+              "must": "R2: ip route 172.31.3.0 255.255.255.0 10.1.12.1"}
+    assert client.post("/api/ai-tests/questions", json=edited).json["question"]["quick"] is True
+    saved = next(q for q in client.get("/api/ai-tests/questions").json["questions"] if q["id"] == "route-1")
+    assert saved["quick"] is True and saved["level"] == 2
 
 
 def test_ai_tests_screen_refuses_wrong_questions(tmp_path, monkeypatch):

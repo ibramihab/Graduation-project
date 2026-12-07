@@ -4,7 +4,8 @@
     python evaluation/run_tests.py --rag on        # only with RAG
     python evaluation/run_tests.py --only route-1 dhcp
     python evaluation/run_tests.py --quick         # only the 15 quick tests (marked "quick": true)
-    python evaluation/run_tests.py --level 1       # only the 5 quick tests of level 1 (1, 2 or 3)
+    python evaluation/run_tests.py --level 1       # only the questions of level 1 (1, 2 or 3)
+    python evaluation/run_tests.py --quick --level 1   # only the 5 quick questions of level 1
 
 It uses YOUR AI settings from .env (LLM_PROVIDER, OLLAMA_MODEL...), the fixed test network in
 evaluation/lab.json (not your devices) and the requests in evaluation/tests.json.
@@ -171,7 +172,7 @@ def save(rows: list[dict], folder="data/evaluation") -> str:
     return base + ".html"
 
 
-# The 15 quick tests are split into 3 levels of 5 ("level" in tests.json), each harder than the last.
+# Every question has a level ("level" in tests.json), each harder than the last; the 15 quick ones are 5 per level.
 LEVEL_NAMES = {1: "simple: one device, everything given",
                2: "harder: several steps, a protocol, Arabic, a reachability check",
                3: "scenarios: several devices, a goal instead of commands, a vague request"}
@@ -255,7 +256,7 @@ def main():
     parser.add_argument("--rag", choices=["on", "off", "both"], default="both")
     parser.add_argument("--only", nargs="*", help="test ids to run (default: all)")
     parser.add_argument("--level", type=int, choices=[1, 2, 3],
-                        help="only the 5 quick tests of this level (1 simple, 2 harder, 3 scenarios)")
+                        help="only the questions of this level (1 simple, 2 harder, 3 scenarios); with --quick, its 5 quick ones")
     parser.add_argument("--quick", action="store_true",
                         help='only the 15 quick tests ("quick": true in tests.json): every topic, faster')
     args = parser.parse_args()
@@ -267,7 +268,7 @@ def main():
     if args.level:
         tests = [t for t in tests if t.get("level") == args.level]
     if args.quick or args.level:
-        tests.sort(key=lambda t: t["level"])  # easy first: level 1, then 2, then 3
+        tests.sort(key=lambda t: t.get("level") or 4)  # easy first: level 1, 2, 3, then questions without one
     rag_modes = {"on": [True], "off": [False], "both": [False, True]}[args.rag]
     settings.PLAN_LOG = ""  # this command saves its own results file
     print(f"Model: {plan_log.model_name()}   Tests: {len(tests)}   Nothing is sent to devices.")

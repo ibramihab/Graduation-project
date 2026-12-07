@@ -94,9 +94,9 @@
       <button class="secondary" onclick="tick(() => true)">All</button>
       <button class="secondary" onclick="tick(() => false)">None</button>
       <button class="secondary" onclick="tick(q => q.quick)">Quick 15</button>
-      <button class="secondary" onclick="tick(q => q.level === 1)">Level 1</button>
-      <button class="secondary" onclick="tick(q => q.level === 2)">Level 2</button>
-      <button class="secondary" onclick="tick(q => q.level === 3)">Level 3</button>
+      <button class="secondary" data-level="1" onclick="tick(q => q.level === 1)">Level 1</button>
+      <button class="secondary" data-level="2" onclick="tick(q => q.level === 2)">Level 2</button>
+      <button class="secondary" data-level="3" onclick="tick(q => q.level === 3)">Level 3</button>
       <span class="sep"></span>
       <button onclick="openForm()">+ Add a question</button>
       <button class="danger" onclick="resetQuestions()">Reset to the team's questions</button>
@@ -223,6 +223,10 @@ async function loadQuestions(firstTime) {
   $("devices").textContent = data.devices.join(", ");
   $("source").textContent = data.custom ? "your copy (data/ai_tests.json)" : "the team's questions";
   if (firstTime) QUESTIONS.filter(q => q.quick).forEach(q => TICKED.add(q.id));   // start with the quick 15
+  document.querySelectorAll("[data-level]").forEach(b => {   // "Level 1 (13)": how many questions it ticks
+    const n = Number(b.dataset.level);
+    b.textContent = `Level ${n} (${QUESTIONS.filter(q => q.level === n).length})`;
+  });
   TICKED = new Set([...TICKED].filter(id => QUESTIONS.some(q => q.id === id)));
   drawQuestions();
 }
