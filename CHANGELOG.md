@@ -7,6 +7,30 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### The AI tests screen draws the test network
+- 🟢 A "Test network" drawing at the top of the AI tests screen, made from `evaluation/lab.json`: every device,
+  every cable with its subnet and the port + IP at each end, and the LANs behind the routers (dashed green).
+  New URL `/api/ai-tests/lab`. Files: `evaluation/gui.py`, `evaluation/templates/ai_tests.html`,
+  `evaluation/README.md`, `tests/test_ibn.py`.
+
+### The AI tests screen inside the project
+- 🟢 An **AI tests** button in the left bar opens the AI tests screen at http://localhost:5000/ai-tests (it still
+  works on its own with `evaluation\ai_tests.bat`, port 5001). Its URLs are new and start with `/api/ai-tests/`;
+  no existing URL changed. A test run puts the project's `PLAN_LOG` and RAG setting back when it ends, and its
+  plans are never kept for approval. Interface files touched (small): `ibn/interface/web.py` (2 lines: plug in the
+  screen), `ibn/interface/templates/index.html` (the button + its icon). Other files: `evaluation/gui.py`,
+  `evaluation/templates/ai_tests.html`, `evaluation/run_tests.py`, `evaluation/__init__.py`, `evaluation/README.md`,
+  `tests/test_ibn.py`.
+
+### An AI tests screen in the browser
+- 🟢 `evaluation\ai_tests.bat` opens a page at http://localhost:5001 to run the AI tests without typing commands:
+  tick questions (All / Quick 15 / Level 1-3), choose how many and RAG off/on/both, add, edit or delete questions,
+  watch the results arrive (PASS / HALF / FAIL, score per level, link to the HTML report). A small web server of
+  its own inside `evaluation/`: the project's page and `web.py` are not changed. Edited questions are saved as
+  your copy in `data/ai_tests.json` (not uploaded; `run_tests.py` uses it too; "Reset" goes back to the team's).
+  Files: `evaluation/gui.py`, `evaluation/templates/ai_tests.html`, `evaluation/ai_tests.bat`,
+  `evaluation/run_tests.py`, `evaluation/README.md`, `tests/test_ibn.py`.
+
 ### Turn the AI's "thinking" off (much faster plans)
 - 🟢 `OLLAMA_THINK` in `.env` (`ibn/settings.py`, `ibn/intent/llm.py`): `false` = Qwen answers without its long hidden
   thinking (several times faster), `true` = thinks, empty = the model's default. Reports and the plan log show

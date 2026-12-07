@@ -50,8 +50,27 @@ def load_lab(path=HERE / "lab.json"):
     return kb
 
 
-def load_tests(path=HERE / "tests.json"):
+# The team's questions (in Git) and your own copy (made by the AI tests screen, evaluation/gui.py).
+# Your copy lives in data/, which is never uploaded, so editing questions never blocks update.bat.
+TEAM_TESTS = HERE / "tests.json"
+MY_TESTS = HERE.parent / "data" / "ai_tests.json"
+
+
+def load_tests(path=None):
+    """The questions: `path` if given, else your copy (data/ai_tests.json) if you have one, else the team's."""
+    path = path or (MY_TESTS if MY_TESTS.exists() else TEAM_TESTS)
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def save_my_tests(tests: list[dict]) -> None:
+    """Save the questions as YOUR copy (the team's tests.json is not changed)."""
+    MY_TESTS.parent.mkdir(parents=True, exist_ok=True)
+    MY_TESTS.write_text(json.dumps(tests, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def reset_my_tests() -> None:
+    """Forget your copy: the team's questions are used again."""
+    MY_TESTS.unlink(missing_ok=True)
 
 
 def norm(text: str) -> str:
@@ -93,8 +112,9 @@ def score(test: dict, plan: dict) -> tuple[str, list[str]]:
     return ("FAIL" if big else "HALF" if small else "PASS"), big + small
 
 
-def run(tests: list[dict], llm, rag_modes: list[bool], show=print) -> list[dict]:
-    """Make a plan for every test (with each RAG mode) and score it. -> one row per test and mode."""
+def run(tests: list[dict], llm, rag_modes: list[bool], show=print, on_row=None) -> list[dict]:
+    """Make a plan for every test (with each RAG mode) and score it. -> one row per test and mode.
+    on_row(row) is called after each test (the AI tests screen uses it to show results live)."""
     rows = []
     for rag in rag_modes:
         settings.RAG_ENABLED = rag
@@ -103,6 +123,7 @@ def run(tests: list[dict], llm, rag_modes: list[bool], show=print) -> list[dict]
             kb = load_lab()
             try:
                 plan = pipeline.propose(test["request"], kb, llm)
+                pipeline.PENDING.pop(plan.get("id"), None)  # a test plan is never approved: don't keep it
                 mark, problems = score(test, plan)
             except requests.exceptions.ConnectionError:
                 show("STOP: can't reach the AI. Is Ollama running (ollama ps)? Check OLLAMA_URL in .env.")
@@ -114,6 +135,8 @@ def run(tests: list[dict], llm, rag_modes: list[bool], show=print) -> list[dict]
                    "attempts": plan.get("attempts", ""), "problems": "\n".join(problems),
                    "plan": "\n".join(f'{c["device"]}: ' + " | ".join(c["commands"]) for c in plan.get("changes", []))}
             rows.append(row)
+            if on_row:
+                on_row(row)
             show(f'{mark:4}  {row["seconds"]!s:>5}s  {test["id"]:16} {problems[0] if problems else ""}')
     return rows
 
@@ -248,6 +271,8 @@ def main():
     rag_modes = {"on": [True], "off": [False], "both": [False, True]}[args.rag]
     settings.PLAN_LOG = ""  # this command saves its own results file
     print(f"Model: {plan_log.model_name()}   Tests: {len(tests)}   Nothing is sent to devices.")
+    if MY_TESTS.exists():
+        print(f"Questions: your copy ({MY_TESTS.relative_to(HERE.parent)}), edited in the AI tests screen")
     rows = run(tests, get_llm(), rag_modes)
     if not rows:
         return  # nothing ran (the AI couldn't be reached): no results file

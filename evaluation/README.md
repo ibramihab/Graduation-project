@@ -29,6 +29,24 @@ results show a score per level (on screen and in a "By level" table of the HTML 
 - Results: printed, and saved in `data\evaluation\<date>_<model>.html`: **open it in the browser** (colored table,
   RAG off vs on side by side, every plan). The same data is in a `.csv` next to it.
 
+## The AI tests screen (in the browser)
+In the project: the **AI tests** button in the left bar (or http://localhost:5000/ai-tests). On a screen narrower
+than 1300 px the left bar is hidden: type the address instead.
+On its own, without the project: double-click **`evaluation\ai_tests.bat`** (http://localhost:5001/ai-tests).
+All its code is here (`gui.py` + `templates/ai_tests.html`); the project's `web.py` only plugs it in.
+
+- **Test network**: a drawing of `lab.json` at the top (cables with their subnet and port IPs, LANs in green);
+  point at a device to see all its ports. It follows `lab.json` when the test network changes.
+- **Choose**: tick questions one by one, or with the buttons All / None / Quick 15 / Level 1 / 2 / 3.
+- **How many**: run only the first N ticked questions. **RAG**: off, on, or both.
+- **Add / Edit / Delete** questions in a form (the request, its kind, its level, the required commands as
+  `DEVICE: command` lines). Mistakes are shown in red (unknown device, missing commands, an id used twice...).
+- **Run**: a progress bar, then the results appear one by one (PASS / HALF / FAIL, the plan, the problems),
+  with a score per level and a link to the full HTML report (saved in `data\evaluation\`, as usual).
+- Your added, edited and deleted questions are saved as **your copy** in `data\ai_tests.json`: never uploaded,
+  so `update.bat` keeps working. `run_tests.py` uses your copy too when it exists.
+  **Reset to the team's questions** deletes your copy; the team's `tests.json` is never changed by the screen.
+
 ## Adding a test
 Add an item to `tests.json`:
 ```json
