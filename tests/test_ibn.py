@@ -1689,3 +1689,27 @@ def test_ai_tests_screen_draws_the_test_network(tmp_path, monkeypatch):
     assert [(l["device"], l["subnet"]) for l in lab["lans"]] == [
         ("R2", "172.31.2.0/24"), ("R3", "172.31.3.0/24"), ("R4", "172.31.4.0/24")]
     assert "Test network" in client.get("/ai-tests").get_data(as_text=True)
+
+
+def test_ai_tests_screen_keeps_earlier_runs(tmp_path, monkeypatch):
+    gui, client = load_ai_tests_screen(tmp_path, monkeypatch)
+    assert client.get("/api/ai-tests/runs").json["runs"] == []  # nothing run yet
+
+    class RightAI:
+        def ask_json(self, system, user, schema):
+            return {"summary": "x", "changes": [{**change("R2", ["ip route 172.31.3.0 255.255.255.0 10.1.12.1"],
+                                                          ["no ip route 172.31.3.0 255.255.255.0 10.1.12.1"]),
+                                                 "verify": []}]}
+
+    monkeypatch.setattr(gui, "get_llm", lambda: RightAI())
+    client.post("/api/ai-tests/run", json={"ids": ["route-1", "refuse-reload"], "rag": "off"})
+    gui.JOB.update(rows=[], total=0, done=0, report="")  # as if the program was closed and opened again
+
+    runs = client.get("/api/ai-tests/runs").json["runs"]
+    assert len(runs) == 1 and runs[0]["questions"] == 2 and runs[0]["report"].endswith(".html")
+    assert (runs[0]["totals"][0]["PASS"], runs[0]["totals"][0]["FAIL"]) == (1, 1)
+    one = client.get("/api/ai-tests/runs/" + runs[0]["name"]).json
+    assert [(r["id"], r["mark"], r["level"]) for r in one["rows"]] == [("route-1", "PASS", 1), ("refuse-reload", "FAIL", 1)]
+    assert one["levels"][0]["level"] == 1
+    for bad in ["..%2Fsecret", "nope", "a b"]:  # only report names of data/evaluation
+        assert client.get("/api/ai-tests/runs/" + bad).status_code == 404

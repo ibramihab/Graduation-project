@@ -8,6 +8,7 @@ Questions you add, edit or delete are saved as YOUR copy in data/ai_tests.json (
 so update.bat keeps working); "Reset" brings back the team's questions (evaluation/tests.json).
 Running the questions works exactly like run_tests.py: the fixed test network, nothing sent to devices.
 """
+import csv
 import ipaddress
 import json
 import re
@@ -121,6 +122,46 @@ def clean_question(data: dict, devices: list[str]) -> tuple[dict, list[str]]:
     return question, errors
 
 
+# ---------- earlier runs (every run saves a .csv + .html report in data/evaluation/) ----------
+RUN_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})_(.+)")  # 2026-12-07_1530_ollama-qwen2.5-7b
+
+
+def read_run(name: str) -> list[dict]:
+    """The rows of one saved run (its .csv), with numbers turned back into numbers."""
+    with open(REPORTS / f"{name}.csv", encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        try:
+            row["seconds"] = float(row["seconds"])
+        except (TypeError, ValueError):
+            pass  # no time (e.g. the AI did not answer)
+        row["level"] = int(row["level"]) if str(row.get("level", "")).isdigit() else ""
+    return rows
+
+
+def run_name_ok(name: str) -> bool:
+    """Only plain report names of this folder (no paths): their .csv must exist."""
+    return bool(re.fullmatch(r"[\w.-]+", name)) and (REPORTS / f"{name}.csv").is_file()
+
+
+def earlier_runs() -> list[dict]:
+    """Every saved run, newest first: when, model, how many questions, PASS / HALF / FAIL per RAG mode."""
+    runs = []
+    for path in sorted(REPORTS.glob("*.csv"), reverse=True):
+        match = RUN_NAME.fullmatch(path.stem)
+        if not match:
+            continue
+        day, hour, minute, model = match.groups()
+        try:
+            rows = read_run(path.stem)
+        except (OSError, csv.Error, KeyError):
+            continue  # a broken or half-written file: skip it
+        runs.append({"name": path.stem, "when": f"{day} {hour}:{minute}", "model": model,
+                     "questions": len({r["id"] for r in rows}), "totals": rt.totals(rows) if rows else [],
+                     "report": f"{path.stem}.html" if path.with_suffix(".html").exists() else ""})
+    return runs
+
+
 # ---------- running ----------
 def start_in_background(work) -> None:
     """Run the questions without blocking the page (the tests replace this to run at once)."""
@@ -231,6 +272,21 @@ def progress():
     rows = JOB["rows"]
     return jsonify(**JOB, totals=rt.totals(rows) if rows else [], levels=rt.levels(rows) if rows else [],
                    level_names=rt.LEVEL_NAMES)
+
+
+@blueprint.get("/api/ai-tests/runs")
+def runs():
+    return jsonify(runs=earlier_runs())
+
+
+@blueprint.get("/api/ai-tests/runs/<name>")
+def one_run(name):
+    if not run_name_ok(name):
+        return jsonify(ok=False, errors=[f"No saved run '{name}'"]), 404
+    rows = read_run(name)
+    report = f"{name}.html" if (REPORTS / f"{name}.html").exists() else ""
+    return jsonify(ok=True, name=name, rows=rows, report=report, totals=rt.totals(rows) if rows else [],
+                   levels=rt.levels(rows) if rows else [], level_names=rt.LEVEL_NAMES)
 
 
 @blueprint.get("/ai-tests/reports/<name>")

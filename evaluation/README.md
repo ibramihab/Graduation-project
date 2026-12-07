@@ -43,6 +43,9 @@ All its code is here (`gui.py` + `templates/ai_tests.html`); the project's `web.
   `DEVICE: command` lines). Mistakes are shown in red (unknown device, missing commands, an id used twice...).
 - **Run**: a progress bar, then the results appear one by one (PASS / HALF / FAIL, the plan, the problems),
   with a score per level and a link to the full HTML report (saved in `data\evaluation\`, as usual).
+- **Earlier runs**: every run stays listed at the bottom (newest first, read from `data\evaluation\`), even after
+  the program is closed: when, model, PASS / HALF / FAIL per RAG mode, a **Show** button that puts that run back in
+  Results, and its report. On opening, the screen shows the newest run.
 - Your added, edited and deleted questions are saved as **your copy** in `data\ai_tests.json`: never uploaded,
   so `update.bat` keeps working. `run_tests.py` uses your copy too when it exists.
   **Reset to the team's questions** deletes your copy; the team's `tests.json` is never changed by the screen.
