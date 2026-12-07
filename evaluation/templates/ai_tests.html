@@ -51,6 +51,7 @@
   .stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 200px; }
   .stat b { font-size: 22px; }
   .hidden { display: none; }
+  tr.shown td { background: #1f3a2a; }
   [dir=auto] { unicode-bidi: plaintext; }
   a { color: var(--blue); }
   /* the test network drawing */
@@ -93,9 +94,9 @@
       <button class="secondary" onclick="tick(() => true)">All</button>
       <button class="secondary" onclick="tick(() => false)">None</button>
       <button class="secondary" onclick="tick(q => q.quick)">Quick 15</button>
-      <button class="secondary" onclick="tick(q => q.level === 1)">Level 1</button>
-      <button class="secondary" onclick="tick(q => q.level === 2)">Level 2</button>
-      <button class="secondary" onclick="tick(q => q.level === 3)">Level 3</button>
+      <button class="secondary" data-level="1" onclick="tick(q => q.level === 1)">Level 1</button>
+      <button class="secondary" data-level="2" onclick="tick(q => q.level === 2)">Level 2</button>
+      <button class="secondary" data-level="3" onclick="tick(q => q.level === 3)">Level 3</button>
       <span class="sep"></span>
       <button onclick="openForm()">+ Add a question</button>
       <button class="danger" onclick="resetQuestions()">Reset to the team's questions</button>
@@ -173,7 +174,7 @@
 
   <!-- 3. Results (filled while the run goes on) -->
   <section class="card hidden" id="results-card">
-    <h2>Results <a class="small" id="report-link" target="_blank"></a></h2>
+    <h2>Results <span class="small" id="results-which"></span> <a class="small" id="report-link" target="_blank"></a></h2>
     <div class="cards" id="totals"></div>
     <table id="level-table" class="hidden" style="margin-bottom: 12px;">
       <thead><tr><th>Level</th><th>What it tests</th><th>RAG</th><th>Result</th></tr></thead>
@@ -188,6 +189,18 @@
     </div>
     <p class="small">PASS = every required command on the right device, validation OK, rollback present ·
       HALF = the right commands with a smaller problem · FAIL = a command missing or wrong, no plan, or an error</p>
+  </section>
+
+  <!-- 4. Earlier runs: every run is kept (data/evaluation/), even after the program is closed -->
+  <section class="card" id="runs-card">
+    <h2>Earlier runs <span class="small">every run is kept in data/evaluation, newest first</span></h2>
+    <p class="small hidden" id="no-runs">No runs yet: run some questions and they will stay here.</p>
+    <div class="table-wrap">
+      <table id="runs-table">
+        <thead><tr><th>When</th><th>Model</th><th>Questions</th><th>Result</th><th></th></tr></thead>
+        <tbody id="runs"></tbody>
+      </table>
+    </div>
   </section>
 </main>
 
@@ -210,6 +223,10 @@ async function loadQuestions(firstTime) {
   $("devices").textContent = data.devices.join(", ");
   $("source").textContent = data.custom ? "your copy (data/ai_tests.json)" : "the team's questions";
   if (firstTime) QUESTIONS.filter(q => q.quick).forEach(q => TICKED.add(q.id));   // start with the quick 15
+  document.querySelectorAll("[data-level]").forEach(b => {   // "Level 1 (13)": how many questions it ticks
+    const n = Number(b.dataset.level);
+    b.textContent = `Level ${n} (${QUESTIONS.filter(q => q.level === n).length})`;
+  });
   TICKED = new Set([...TICKED].filter(id => QUESTIONS.some(q => q.id === id)));
   drawQuestions();
 }
@@ -277,16 +294,24 @@ async function runTests() {
   const count = Number($("count").value) || null;
   const r = await call("POST", "/api/ai-tests/run", {ids, count, rag: $("rag").value});
   if (!r.ok) { $("run-errors").textContent = r.errors.join(" "); return; }
+  SHOWN = null;
   watch();
 }
 
 function watch() { clearInterval(POLL); POLL = setInterval(showProgress, 2000); showProgress(); }
 
+let WAS_RUNNING = false, SHOWN = null;   // SHOWN = the earlier run shown in Results (null = the current run)
+
 async function showProgress() {
   const job = await call("GET", "/api/ai-tests/run");
   $("run-button").disabled = job.running;
   $("run-errors").textContent = job.error || "";
+  if (WAS_RUNNING && !job.running) loadRuns();   // a run just ended: it is now an earlier run too
+  WAS_RUNNING = job.running;
   if (!job.total) return;
+  if (job.running) SHOWN = null;                 // a new run takes the Results card back
+  if (SHOWN) return;                             // the person is looking at an earlier run
+  $("results-which").textContent = job.running ? "(this run, going on)" : "(the last run)";
   $("progress-area").classList.remove("hidden");
   $("progress-bar").style.width = `${100 * job.done / job.total}%`;
   $("progress-text").textContent = job.running ? `Running: ${job.done} of ${job.total} done...`
@@ -309,6 +334,38 @@ function drawResults(job) {
   const link = $("report-link");
   link.textContent = job.report ? "Open the full report" : "";
   link.href = job.report ? "/ai-tests/reports/" + encodeURIComponent(job.report) : "#";
+}
+
+// ---------- earlier runs ----------
+const runResult = run => run.totals.map(t => `RAG ${esc(t.rag)}: <b>${t.PASS}/${t.total} PASS</b>, ${t.HALF} HALF, ${t.FAIL} FAIL`).join("<br>");
+
+async function loadRuns() {
+  const {runs} = await call("GET", "/api/ai-tests/runs");
+  $("no-runs").classList.toggle("hidden", runs.length > 0);
+  $("runs-table").classList.toggle("hidden", runs.length === 0);
+  $("runs").innerHTML = runs.map(r => `<tr class="${r.name === SHOWN ? "shown" : ""}">
+    <td>${esc(r.when)}</td><td>${esc(r.model)}</td><td>${r.questions}</td><td>${runResult(r)}</td>
+    <td class="actions"><button class="secondary" onclick="showRun('${esc(r.name)}', '${esc(r.when)}')">Show</button>
+      ${r.report ? `<a href="/ai-tests/reports/${encodeURIComponent(r.report)}" target="_blank">Report</a>` : ""}</td></tr>`).join("");
+  return runs;
+}
+
+async function showRun(name, when) {
+  const run = await call("GET", "/api/ai-tests/runs/" + encodeURIComponent(name));
+  if (!run.ok) return;
+  SHOWN = name;
+  drawResults(run);
+  $("results-which").textContent = `(run of ${when})`;
+  loadRuns();
+  $("results-card").scrollIntoView({behavior: "smooth"});
+}
+
+async function start() {   // on opening: a run going on? show it; else show the newest earlier run
+  const runs = await loadRuns();
+  const job = await call("GET", "/api/ai-tests/run");
+  if (job.total) watch();
+  else if (runs.length) { SHOWN = runs[0].name; drawResults(await call("GET", "/api/ai-tests/runs/" + encodeURIComponent(runs[0].name)));
+                          $("results-which").textContent = `(run of ${runs[0].when})`; loadRuns(); }
 }
 
 // ---------- the test network drawing ----------
@@ -378,7 +435,7 @@ async function drawLab() {
 $("count").addEventListener("input", drawQuestions);
 drawLab();
 loadQuestions(true);
-watch();   // a run may already be going on (page reloaded)
+start();
 </script>
 </body>
 </html>

@@ -7,6 +7,22 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### Every AI test has a level
+- 🟡 The other 20 questions got a level too, with the same rules (1 one device and everything given, 2 a protocol,
+  an extra idea, Arabic or a question to understand, 3 a goal, several devices or "do X but keep Y"): 13 / 11 / 11.
+  The quick set stays 5 per level. `--level N` now runs every question of that level (`--quick --level N`: its 5
+  quick ones); the screen's Level buttons show how many they tick. A level no longer means "quick": a question
+  added on the screen is not in the quick set, an edited quick question stays in it.
+  Files: `evaluation/tests.json`, `evaluation/run_tests.py`, `evaluation/gui.py`, `evaluation/templates/ai_tests.html`,
+  `evaluation/README.md`, `tests/test_ibn.py`.
+
+### The AI tests screen keeps every earlier run
+- 🟢 An "Earlier runs" list at the bottom of the AI tests screen: every run saved in `data/evaluation/`, newest first,
+  also after the program was closed (when, model, PASS / HALF / FAIL per RAG mode, Show + Report). Show puts that
+  run back in Results; on opening, the newest run is shown. New URLs `/api/ai-tests/runs` and
+  `/api/ai-tests/runs/<name>`. Files: `evaluation/gui.py`, `evaluation/templates/ai_tests.html`,
+  `evaluation/README.md`, `tests/test_ibn.py`.
+
 ### The AI tests screen draws the test network
 - 🟢 A "Test network" drawing at the top of the AI tests screen, made from `evaluation/lab.json`: every device,
   every cable with its subnet and the port + IP at each end, and the LANs behind the routers (dashed green).

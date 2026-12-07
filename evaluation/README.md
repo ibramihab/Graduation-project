@@ -5,14 +5,16 @@ python evaluation\run_tests.py                  every test, RAG off then on
 python evaluation\run_tests.py --rag on         only with RAG
 python evaluation\run_tests.py --only dhcp trunk
 python evaluation\run_tests.py --quick --rag off   only the 15 quick tests, without RAG
-python evaluation\run_tests.py --level 1 --rag off only the 5 quick tests of level 1
+python evaluation\run_tests.py --level 1 --rag off every question of level 1
+python evaluation\run_tests.py --quick --level 1   only the 5 quick questions of level 1
 ```
 
 `--quick` runs the 15 tests marked `"quick": true` in `tests.json`: every topic (routes, OSPF, ACL, VLAN,
 trunk, DHCP, interface, check, refusal, 2 in Arabic), so a slow laptop gets a result in a few minutes.
 
-The 15 quick tests are split into 3 levels of 5 (`"level"` in `tests.json`), each harder than the last; the
-results show a score per level (on screen and in a "By level" table of the HTML report):
+Every question has a level (`"level"` in `tests.json`), each harder than the last: 13 at level 1, 11 at level 2,
+11 at level 3. The 15 quick tests are 5 per level. The results show a score per level (on screen and in a
+"By level" table of the HTML report). The quick ones:
 
 | Level | What it tests | Tests |
 |---|---|---|
@@ -43,6 +45,9 @@ All its code is here (`gui.py` + `templates/ai_tests.html`); the project's `web.
   `DEVICE: command` lines). Mistakes are shown in red (unknown device, missing commands, an id used twice...).
 - **Run**: a progress bar, then the results appear one by one (PASS / HALF / FAIL, the plan, the problems),
   with a score per level and a link to the full HTML report (saved in `data\evaluation\`, as usual).
+- **Earlier runs**: every run stays listed at the bottom (newest first, read from `data\evaluation\`), even after
+  the program is closed: when, model, PASS / HALF / FAIL per RAG mode, a **Show** button that puts that run back in
+  Results, and its report. On opening, the screen shows the newest run.
 - Your added, edited and deleted questions are saved as **your copy** in `data\ai_tests.json`: never uploaded,
   so `update.bat` keeps working. `run_tests.py` uses your copy too when it exists.
   **Reset to the team's questions** deletes your copy; the team's `tests.json` is never changed by the screen.
