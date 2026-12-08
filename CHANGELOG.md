@@ -7,6 +7,11 @@ Every change to the project is listed here, so nothing surprises you.
 
 ## Changes after the project guide was written
 
+### Lab setup guide (Batfish + EVE-NG)
+- 🟢 `docs/LAB_SETUP.md`: how each teammate runs Batfish in an Ubuntu VM (Docker) and connects it with
+  `BATFISH_HOST`, the simple EVE-NG lab, and how to hide the Wireshark console window.
+  `lab/simple_lab_config.txt` (configs for R1, R2, SW1, VPC) and `lab/hide_wireshark_window.bat`.
+
 ### Every AI test has a level
 - 🟡 The other 20 questions got a level too, with the same rules (1 one device and everything given, 2 a protocol,
   an extra idea, Arabic or a question to understand, 3 a goal, several devices or "do X but keep Y"): 13 / 11 / 11.
